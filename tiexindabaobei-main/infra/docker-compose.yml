@@ -1,0 +1,90 @@
+version: "3.9"
+
+networks:
+  yuexi-net:
+    driver: bridge
+
+volumes:
+  pg_data:
+  qdrant_data:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yuexi-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-yuexi}
+      POSTGRES_USER: ${POSTGRES_USER:-yuexi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yuexi}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - yuexi-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: yuexi-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - yuexi-net
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: yuexi-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - yuexi-net
+
+  backend:
+    build:
+      context: ../backend
+    container_name: yuexi-backend
+    environment:
+      PORT: ${BACKEND_PORT:-3000}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-yuexi}:${POSTGRES_PASSWORD:-yuexi}@postgres:5432/${POSTGRES_DB:-yuexi}}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "3000:3000"
+    networks:
+      - yuexi-net
+
+  ai-service:
+    build:
+      context: ../ai-service
+    container_name: yuexi-ai-service
+    environment:
+      AI_SERVICE_PORT: ${AI_SERVICE_PORT:-8000}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    depends_on:
+      - qdrant
+      - redis
+    ports:
+      - "8000:8000"
+    networks:
+      - yuexi-net
+
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: yuexi-nginx
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - ai-service
+    ports:
+      - "8080:80"
+    networks:
+      - yuexi-net
+
+

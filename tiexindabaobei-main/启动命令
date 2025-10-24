@@ -1,0 +1,3 @@
+Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force; chcp 65001; Set-Location -LiteralPath "C:\Users\guhongji\Desktop\月汐\yuexi-app"; npx expo start --tunnel --clear
+
+chcp 65001 > $null; Set-Location -LiteralPath "C:\Users\guhongji\Desktop\月汐\yuexi-app"; Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force; npx expo start --host lan --port 8083 --clear
